@@ -1,0 +1,18 @@
+{
+  "dshNode": "",
+  "dshBin": "",
+  "dshHome": "~/.dsh",
+  "acpProfile": "acp",
+  "sessionCwd": "workspace",
+  "model": {
+    "provider": "",
+    "model": "",
+    "reasoningEffort": ""
+  },
+  "bridgePort": 8787,
+  "mcpPort": 3001,
+  "allowedUsers": [],
+  "replyChunkSize": 1800,
+  "promptTimeoutMs": 300000,
+  "autoApprove": false
+}

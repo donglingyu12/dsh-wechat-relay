@@ -1,0 +1,17 @@
+node_modules/
+npm-debug.log*
+.DS_Store
+Thumbs.db
+
+# Local configuration and runtime data (may contain credentials, user ids, chat data)
+config.json
+config.*.json
+!config.example.json
+*.local.*
+.env
+.env.*
+state/
+qr/
+workspace/
+*.pid
+*.log

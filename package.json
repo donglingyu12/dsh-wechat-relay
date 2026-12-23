@@ -1,0 +1,41 @@
+{
+  "name": "dsh-wechat-relay",
+  "version": "0.1.0",
+  "description": "Standalone WeChat ClawBot <-> DeepSeek Harness bridge over ACP, with configurable model and reasoning effort.",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "bin": {
+    "dsh-wechat-relay": "src/cli.mjs"
+  },
+  "files": [
+    "src",
+    "config.example.json",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "start": "node src/cli.mjs start",
+    "login": "node src/cli.mjs login",
+    "models": "node src/cli.mjs models",
+    "doctor": "node src/cli.mjs doctor",
+    "test": "node --test"
+  },
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "wechat",
+    "weixin",
+    "clawbot",
+    "acp",
+    "mcp",
+    "bot"
+  ],
+  "dependencies": {
+    "@agentclientprotocol/sdk": "1.4.0",
+    "qrcode": "^1.5.4",
+    "weixin-mcp": "1.7.8"
+  }
+}
