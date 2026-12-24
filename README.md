@@ -3,11 +3,12 @@
 [![ci](https://github.com/donglingyu12/dsh-wechat-relay/actions/workflows/ci.yml/badge.svg)](https://github.com/donglingyu12/dsh-wechat-relay/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-把 **微信 ClawBot** 接到 **DeepSeek Harness (DSH)** 的独立桥接服务：微信发消息 → DSH Agent 处理 → 回复发回微信。
+把 **微信 ClawBot** 接到 **DeepSeek Harness (DSH)** 的桥接服务：微信发消息 → DSH Agent 处理 → 回复发回微信。同一份 npm 包既可作为**独立 CLI** 运行，也是一个**DSH bundle**（可随 DSH 自动启动）。
 
 - 不走公网、不需要服务器、不需要 OpenClaw；
 - 使用微信官方 ClawBot/iLink 通道（经 `weixin-mcp` 封装）；
 - 通过 **ACP（Agent Client Protocol）** 驱动 DSH，模型、推理强度可配置；
+- 可作为 DSH 插件安装：自动启动/重启 relay，随插件禁用而停止；
 - 可选把 `weixin-mcp` 的发送/联系人能力作为 MCP 工具挂进 DSH；
 - 只允许扫码的微信账号本人使用（可扩展白名单）。
 
@@ -31,7 +32,7 @@ DeepSeek Harness  dsh --profile acp
 
 **不是：**
 
-- 不是 DSH 插件。它是独立 Node 进程，通过公开的 ACP 协议启动/驱动 DSH，不需要改 DSH 源码或 profile 结构；DSH Desktop 和 DSH CLI 都能用（前提是能启动 **acp** profile）。
+- 不是只能作为 DSH 插件。同一份代码有两种运行方式：独立 CLI（适合服务器/自定义守护）和 DSH bundle（`package.json` 中带 `dsh.bundle`，随 DSH 自动启停）。两种方式都通过公开的 ACP 协议驱动独立的 DSH Agent 进程，不依赖 DSH 内部会话 API；前提是能启动 **acp** profile。
 - 不是公众号机器人，也不是企业微信机器人。对端是微信里 ClawBot 授权出来的那个机器人会话。
 - 不是群机器人。目前只处理私聊文字；图片/语音/文件会回复“暂不支持文字以外的消息”。
 - 不是模型代理。**API key/DSH 登录凭据由 DSH 自己管理，本项目不保存模型密钥。**
@@ -58,6 +59,7 @@ DeepSeek Harness  dsh --profile acp
 | DeepSeek Harness | 已验证 `0.3.0-rc.3`。需要有可用的 **acp** profile，并且 DSH 里已经配置好可用的模型 provider/credentials |
 | 微信 | 最新版，有「微信 ClawBot」入口（`我 → 设置 → 插件 → 微信 ClawBot`） |
 | 平台 | 逻辑为跨平台 Node；**目前只验证了 Windows x64**。`dshNode`/`dshBin` 需按系统路径填写 |
+| DSH 插件模式 | DSH `0.3.0-rc.3`（`engines.dsh: ^0.3.0-rc.3`）；需要 DSH 的插件管理能力（Desktop/Web profile 自带） |
 
 ## 快速开始
 
@@ -142,6 +144,33 @@ node src/cli.mjs start
 npm link          # 之后可直接用 dsh-wechat-relay start / models / ...
 # 或 npm install -g .
 ```
+
+## 作为 DSH 插件使用（v0.2.0+）
+
+仓库根目录本身就是 DSH bundle（`package.json` 的 `dsh.bundle.patch` → `cordis.patch.yml`），Host 插件入口是 `src/plugin.mjs`。安装并启用后，DSH 加载时会：
+
+- 以子进程启动 `dsh-wechat-relay start --config ~/.dsh-wechat-relay/config.json`；如果 relay 子进程退出，会自动重试
+- 如果检测到同端口的 relay 已在运行（例如你手动启动了 CLI），不重复启动，并定期重新检测
+- 插件禁用/卸载时，只停止它自己启动的 relay 子进程（Windows 用进程树清理）
+- 配置不存在时自动生成默认 `config.json`（DSH shell 环境下会自动带上 DSH 路径）
+- 没有独立的设置面板；模型和端口等仍改 `~/.dsh-wechat-relay/config.json`。首次使用仍需按上面的「快速开始」完成 `login` 扫码授权
+
+安装方式（当前仓库未发布到 npm 时）：
+
+```bash
+# DSH CLI（把 desktop 换成你的 profile 名）
+dsh plugin --profile desktop add github:donglingyu12/dsh-wechat-relay
+```
+
+或在 DSH Desktop 的 **Plugins → Add plugin** 中输入仓库地址/本地仓库目录。安装器也会验证 `engines.dsh` 与依赖。发布到 npm 后改用：
+
+```bash
+dsh plugin --profile desktop add dsh-wechat-relay
+```
+
+> 也可以同时保留 CLI 作为备用启动方式。插件和独立 CLI 不会同时启动两个 relay：插件检测到已有健康实例时会等待。
+>
+> 注意：`dsh plugin add` 的 pnpm 默认可能忽略 24 小时内新发布的 npm 版本；要立刻测试请写明确版本号（如 `dsh-wechat-relay@0.2.0`）。
 
 ## 配置
 
@@ -233,14 +262,14 @@ relay 运行并登录后，会在 `http://127.0.0.1:<mcpPort>/mcp` 启动 `weixi
 
 重启或热加载 DSH 后，可在工具列表看到 `mcp__weixin__weixin_send` 等工具。**这只用于“DSH 主动发消息”的工具能力；自动收发回复不依赖它。** 不同 DSH 版本对 server row 的写法可能不同，请以对应版本的 MCP 文档为准。若不用这个能力，可以忽略本节。
 
-## 为什么不是做成 DSH 插件？
+## 为什么仍保留独立 CLI？
 
-能做，但当前版本刻意选择**独立 CLI 服务**：
+DSH bundle 只是自动启动/停止的薄封装，核心收发与 ACP 会话都在子进程中：
 
-- DSH 插件运行在某个 DSH profile 进程内，依赖内部 Host/Client API，DSH 快速迭代时更容易坏；
-- relay 走 ACP 标准协议，DSH Desktop 和 DSH CLI 都能用，不需要侵入 DSH profile 的插件生命周期；
-- 微信通道需要长时间运行/重连，独立进程更容易用 systemd、Task Scheduler、pm2、Docker 等方式托管；
-- 需要“DSH 里多一个工具”时，用上面的 MCP row 即可补足；未来可以再做可选的“设置面板/QR UI”插件。
+- 独立 CLI 适合 systemd、Task Scheduler、pm2、Docker 或没有 DSH GUI 的机器；
+- DSH 插件适合希望“打开 DSH 就自动在线”的桌面用户；
+- 两者共享同一份 `config.json` 和状态目录，并会互相避让，避免重复轮询同一个微信账号；
+- 插件壳只使用 DSH 的 bundle / `ctx.effect` 生命周期，不调用内部会话 API；ACP 子进程仍由 relay 管理，DSH 升级时影响面更小。
 
 ## 安全与隐私
 
@@ -287,12 +316,16 @@ src/
   cli.mjs      命令行入口（init/login/start/status/models/doctor）
   config.mjs   配置模板、加载、校验、路径解析
   relay.mjs    常驻 relay：HTTP webhook/health、DSH ACP 会话、微信发送、MCP 子进程
+  plugin.mjs   DSH bundle 的 Host 插件：自动启停 relay 子进程、避让手动实例
   acp.mjs      DSH ACP 客户端封装（会话、模型/推理强度配置、prompt、权限）
   login.mjs    微信 ClawBot 扫码登录
   text.mjs     提示前缀、回复分块、消息提取、模型选项解析
   watchdog.mjs 活跃时间看门狗（忽略电脑休眠造成的时间跳变）
   logger.mjs   控制台 + 文件日志
 test/          node --test 单元测试
+cordis.patch.yml  DSH bundle patch（插入 wechat-relay Host 插件）
+locale/        DSH 插件标题/描述（en、zh）
+icon.svg       DSH 插件图标
 config.example.json
 ```
 

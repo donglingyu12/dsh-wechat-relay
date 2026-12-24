@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "微信桥接",
+    "description": "随 DSH 自动启动 dsh-wechat-relay 桥接服务，让微信 ClawBot 私聊由独立的 ACP Agent 处理并回复。配置位于 ~/.dsh-wechat-relay/config.json（模型、端口等）；首次需要先用 CLI 的 login 命令扫码授权，只回复授权账号本人。禁用插件会停止它启动的 relay。需要 DSH 的 acp profile，模型凭据仍由 DSH 管理。"
+  }
+}

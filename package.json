@@ -1,8 +1,15 @@
 {
   "name": "dsh-wechat-relay",
-  "version": "0.1.0",
-  "description": "Standalone WeChat ClawBot <-> DeepSeek Harness bridge over ACP, with configurable model and reasoning effort.",
+  "version": "0.2.0",
+  "description": "WeChat ClawBot <-> DeepSeek Harness (DSH) relay over ACP. Ships as a standalone CLI and as a DSH bundle that can auto-start it.",
   "type": "module",
+  "main": "./src/plugin.mjs",
+  "exports": {
+    ".": "./src/plugin.mjs",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -13,13 +20,22 @@
     "url": "https://github.com/donglingyu12/dsh-wechat-relay/issues"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=20",
+    "dsh": "^0.3.0-rc.3"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
   },
   "bin": {
     "dsh-wechat-relay": "src/cli.mjs"
   },
   "files": [
     "src",
+    "cordis.patch.yml",
+    "locale",
+    "icon.svg",
     "config.example.json",
     "README.md",
     "LICENSE"
@@ -34,6 +50,8 @@
   "keywords": [
     "deepseek-harness",
     "dsh",
+    "dsh-plugin",
+    "dsh-bundle",
     "wechat",
     "weixin",
     "clawbot",

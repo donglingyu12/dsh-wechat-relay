@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "WeChat relay",
+    "description": "Auto-starts the dsh-wechat-relay bridge with DSH so WeChat ClawBot private chats are answered by a separate ACP agent. It uses ~/.dsh-wechat-relay/config.json (models and ports are configured there) and the WeChat account you authorize with the CLI's login command; only the authorized account is answered. Stopping or disabling the plugin stops the relay it started. Requires an existing DSH acp profile; the model provider credentials remain in DSH."
+  }
+}
