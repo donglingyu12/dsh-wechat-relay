@@ -21,6 +21,7 @@ import { DshAcpConnection } from './acp.mjs';
 import { sendTextMessage } from 'weixin-mcp/dist/api.js';
 import { ACCOUNTS_DIR } from 'weixin-mcp/dist/paths.js';
 import { createLogger } from './logger.mjs';
+import { startActiveTimeWatchdog } from './watchdog.mjs';
 import {
   buildWechatPrompt, extractMessageText, maskId, normalizeId, splitReply,
 } from './text.mjs';
@@ -160,15 +161,21 @@ export async function runRelay({ config, dryRun = false, verbose = false, logger
     const started = Date.now();
     const timeoutMs = config.promptTimeoutMs;
     const promptPromise = conn.prompt(sessionId, buildWechatPrompt(text));
-    let timer;
-    const timeoutPromise = new Promise((_, reject) => {
-      timer = setTimeout(() => {
-        const err = new Error(`DSH 处理超过 ${Math.round(timeoutMs / 1000)} 秒，已中止本轮。可以稍后重试，或把问题描述得更具体一些。`);
+    let rejectTimeout;
+    const timeoutPromise = new Promise((_, reject) => { rejectTimeout = reject; });
+    // Count only active time: if the PC sleeps while a prompt is in flight, the
+    // timer must not fire immediately after wake-up. A 1-hour suspend should
+    // not consume the 5-minute budget, while the active-time budget still stops
+    // an actively looping agent.
+    const watchdog = startActiveTimeWatchdog({
+      limitMs: timeoutMs,
+      maxGapMs: 60000,
+      onTimeout: () => {
+        const err = new Error(`DSH 处理超过 ${Math.round(timeoutMs / 1000)} 秒（活跃时间），已中止本轮。可以稍后重试，或把问题描述得更具体一些。`);
         err.code = 'DSH_PROMPT_TIMEOUT';
         err.userVisible = true;
-        reject(err);
-      }, timeoutMs);
-      if (typeof timer.unref === 'function') timer.unref();
+        rejectTimeout(err);
+      },
     });
     try {
       const result = await Promise.race([promptPromise, timeoutPromise]);
@@ -176,14 +183,17 @@ export async function runRelay({ config, dryRun = false, verbose = false, logger
       return result.text;
     } catch (err) {
       if (err?.code === 'DSH_PROMPT_TIMEOUT') {
-        log('error', `DSH 超过 ${Math.round(timeoutMs / 1000)} 秒仍在运行，关闭这个 ACP 连接以中止本轮。`);
+        log('error', `DSH 超过 ${Math.round(timeoutMs / 1000)} 秒活跃时间仍在运行，关闭这个 ACP 连接以中止本轮。`);
         promptPromise.catch(() => {});
         try { await conn.close(); } catch {}
         if (acp === conn) acp = null;
+        // Reconnect in the background so the next message starts quickly.
+        const reconnectTimer = setTimeout(() => { if (!shuttingDown) getAcp().catch(() => {}); }, 1500);
+        if (typeof reconnectTimer.unref === 'function') reconnectTimer.unref();
       }
       throw err;
     } finally {
-      clearTimeout(timer);
+      watchdog.stop();
     }
   }
 
@@ -226,6 +236,7 @@ export async function runRelay({ config, dryRun = false, verbose = false, logger
     try {
       reply = await answerWithDsh(from, extractMessageText(msg).text);
     } catch (err) {
+      stats.errors++;
       const detail = (dryRun || err?.userVisible)
         ? `\n\n${String(err?.message ?? err).slice(0, 500)}`
         : '';

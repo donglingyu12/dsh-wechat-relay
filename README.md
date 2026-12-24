@@ -43,7 +43,7 @@ DeepSeek Harness  dsh --profile acp
 - 模型 / 推理强度通过 ACP 配置；`models` 命令查看实时模型目录
 - 只接收扫码账号本人；额外白名单 `allowedUsers`
 - 默认不自动批准需要授权的工具（`autoApprove: false`）；可显式开启
-- 300 秒单轮超时（可改），超时自动中止并向微信回提示，避免永无止境的 Agent 循环
+- 300 秒活跃时间单轮超时（可改；电脑休眠期间不计时），超时自动中止并向微信回提示，避免永无止境的 Agent 循环
 - 可选 MCP 桥：自动启动 `weixin-mcp` HTTP MCP（`/mcp`），提供 `weixin_send` 等工具
 - 全程仅监听 `127.0.0.1`；日志默认不记录消息正文或 token
 
@@ -160,7 +160,7 @@ npm link          # 之后可直接用 dsh-wechat-relay start / models / ...
 | `mcpPort` | `3001` | weixin-mcp HTTP MCP 端口（仅 `127.0.0.1`） |
 | `allowedUsers` | `[]` | 允许的微信用户 id；为空 = 只允许扫码账号本人 |
 | `replyChunkSize` | `1800` | 超长回复分条发送的最大字符数 |
-| `promptTimeoutMs` | `300000` | 单次 DSH 处理超时（毫秒）；超时会关闭 ACP 连接并回提示 |
+| `promptTimeoutMs` | `300000` | 单次 DSH 处理的活跃时间预算（毫秒）；超时会关闭 ACP 连接并向微信回提示。电脑休眠造成的大时间间隔不计入预算 |
 | `autoApprove` | `false` | 是否自动批准 DSH 的工具授权请求（本次允许）。开启前请了解它会赋予微信另一端的 Agent 本机工具能力 |
 | `stateDir` | 配置文件旁的 `state/` | 运行状态/日志目录。一般无需配置，可按需显式指定绝对路径 |
 
@@ -257,7 +257,7 @@ relay 运行并登录后，会在 `http://127.0.0.1:<mcpPort>/mcp` 启动 `weixi
 - **启动报 `dshBin`/`dshNode` 错误**：检查配置路径。Windows 上的 DSH Desktop 通常是 `...\DeepSeek Harness.exe`（`dshNode`）+ `...\resources\app.asar\dsh\node_modules\@deepseek-ai\dsh\lib\bin.js`（`dshBin`）。如果使用 Node 24+ 直接跑 DSH CLI，则 `dshNode` 可以是 `node`。
 - **微信发消息没回复**：运行 `node src/cli.mjs status`，检查 `acpAlive`、`weixinServerRunning`；看 `<stateDir>/relay.log` 是否出现“收到微信消息”、是否“忽略未授权发送者”；确认微信里发的是**文字**消息。
 - **二维码过期**：重新运行 `login`，或直接查看同一个自动刷新的 `qr/weixin-login.png`；需要最新版微信并启用 ClawBot 插件。
-- **Agent 卡在长时间工具循环**：默认 300 秒后会中止并回提示。可以调小/调大 `promptTimeoutMs`。如要清空某用户的会话记忆，先停服务，然后删除 `<stateDir>/sessions.json`（或备份后写 `{}`）再启动；已有对话日志仍在 DSH 的 sessions 中。
+- **Agent 卡在长时间工具循环**：默认 300 秒活跃时间后会中止并回提示（按实际活跃时间计算，电脑睡眠/休眠的时间不计入；普通 `setTimeout` 在电脑唤醒后会立刻误触发，所以这里使用了活跃时间 watchdog）。可以调小/调大 `promptTimeoutMs`。超时后 relay 会自动重连 ACP，下一条消息会恢复该用户的持久化会话。如要清空某用户的会话记忆，先停服务，然后删除 `<stateDir>/sessions.json`（或备份后写 `{}`）再启动；已有对话日志仍在 DSH 的 sessions 中。
 - **agent 不应查看 relay 自身状态**：每条转发消息都会带一段前缀，明确要求 DSH 直接回答、不要检查/等待桥接器状态或日志；`sessionCwd` 默认也不在 relay 源码/状态目录内。
 - **端口被占用**：改 `bridgePort`/`mcpPort`（互补冲突），以及可选的 DSH MCP row 中对应 URL。
 
@@ -287,6 +287,7 @@ src/
   acp.mjs      DSH ACP 客户端封装（会话、模型/推理强度配置、prompt、权限）
   login.mjs    微信 ClawBot 扫码登录
   text.mjs     提示前缀、回复分块、消息提取、模型选项解析
+  watchdog.mjs 活跃时间看门狗（忽略电脑休眠造成的时间跳变）
   logger.mjs   控制台 + 文件日志
 test/          node --test 单元测试
 config.example.json
