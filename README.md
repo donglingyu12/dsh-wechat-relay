@@ -162,6 +162,8 @@ npm link          # 之后可直接用 dsh-wechat-relay start / models / ...
 dsh plugin --profile desktop add github:donglingyu12/dsh-wechat-relay
 ```
 
+> DSH CLI 的 `dsh plugin` 会把参数转给 pnpm，因此需要系统 PATH 中能执行 `pnpm`。DSH Desktop 的 **Plugins → Add plugin** 使用内置 pnpm，不需要额外配置。
+
 或在 DSH Desktop 的 **Plugins → Add plugin** 中输入仓库地址/本地仓库目录。安装器也会验证 `engines.dsh` 与依赖。发布到 npm 后改用：
 
 ```bash
