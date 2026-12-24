@@ -1,5 +1,8 @@
 # dsh-wechat-relay
 
+[![ci](https://github.com/donglingyu12/dsh-wechat-relay/actions/workflows/ci.yml/badge.svg)](https://github.com/donglingyu12/dsh-wechat-relay/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 把 **微信 ClawBot** 接到 **DeepSeek Harness (DSH)** 的独立桥接服务：微信发消息 → DSH Agent 处理 → 回复发回微信。
 
 - 不走公网、不需要服务器、不需要 OpenClaw；

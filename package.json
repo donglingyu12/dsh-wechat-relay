@@ -4,6 +4,14 @@
   "description": "Standalone WeChat ClawBot <-> DeepSeek Harness bridge over ACP, with configurable model and reasoning effort.",
   "type": "module",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/donglingyu12/dsh-wechat-relay.git"
+  },
+  "homepage": "https://github.com/donglingyu12/dsh-wechat-relay#readme",
+  "bugs": {
+    "url": "https://github.com/donglingyu12/dsh-wechat-relay/issues"
+  },
   "engines": {
     "node": ">=20"
   },
